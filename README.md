@@ -34,7 +34,7 @@ PySide6 provides the interface. yt-dlp retrieves video information and media. If
 1. Copy a YouTube link and click **Paste**, or type it into the field and press Enter. Watch, Shorts, embed and youtu.be links are supported. Playlist parameters are ignored.
 2. Check the video title and choose an MP4 resolution or MP3 from the menu. Available formats vary by video.
 3. Optionally select **Change folder**. Source runs default to `Outputs` beside the code. Packaged builds default to `Downloads/YouTube Ripper` in your home directory. The selection lasts for the session.
-4. Click **Download**. Video and audio streams may download separately, each with its own percentage. Wait for **File ready** before closing the window.
+4. Click **Download**. Video and audio streams may download separately, each with its own percentage. Click **Cancel** at any time to stop; closing the window also cancels. While a file is downloading or being merged it lives in a temporary folder, so only the finished file appears in your save folder, and nothing is left behind if you cancel.
 5. Click **Open folder** to find the result. File names include the video ID and height or an audio suffix. Existing files are protected from overwriting.
 
 ## Troubleshooting

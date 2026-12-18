@@ -1,6 +1,8 @@
 import logging
+import threading
 
 from PySide6.QtCore import QObject, QRunnable, Signal
+from yt_dlp.utils import DownloadCancelled
 
 from file import ensure_ffmpeg
 from youtube import download, lookup
@@ -20,8 +22,15 @@ class Worker(QRunnable):
         self.choice = choice
         self.folder = folder
         self.last_update = None
+        self.cancelled = threading.Event()
+
+    def cancel(self):
+        """Stop at the next progress update. A lookup cannot be interrupted, so its result is dropped."""
+        self.cancelled.set()
 
     def hook(self, event):
+        if self.cancelled.is_set():
+            raise DownloadCancelled("Cancelled")
         if event["status"] == "finished":
             update = (-1, "Processing media…")
         elif event["status"] == "downloading":
@@ -43,7 +52,10 @@ class Worker(QRunnable):
                 ensure_ffmpeg()
                 result = download(self.link, self.choice, self.folder, self.hook)
         except Exception as exc:
+            if self.cancelled.is_set():
+                return # the user already moved on, so there is nothing to report
             logging.exception("Media operation failed")
             self.signals.error.emit(str(exc).removeprefix("ERROR: ")[:240] or "Please retry.")
         else:
-            self.signals.finished.emit(result)
+            if not self.cancelled.is_set():
+                self.signals.finished.emit(result)

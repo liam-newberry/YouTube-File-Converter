@@ -71,7 +71,12 @@ class Window(QWidget):
         self.action = QPushButton()
         self.action.setObjectName("primary")
         self.action.clicked.connect(self.submit)
-        layout.addWidget(self.action)
+        self.stop = QPushButton("Cancel")
+        self.stop.clicked.connect(self.cancel)
+        self.stop.hide()
+        actions = row(self.action, self.stop)
+        actions.setStretch(0, 1) # Cancel keeps its natural width and the main button takes the rest
+        layout.addLayout(actions)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
         layout.addWidget(self.progress)
@@ -137,6 +142,7 @@ class Window(QWidget):
     def busy(self, active):
         for widget in (self.url, self.paste, self.formats, self.action, self.change):
             widget.setDisabled(active)
+        self.stop.setVisible(active)
         if not active:
             self.worker = None
             self.action.setText("Download" if self.formats.count() else "Find formats")
@@ -159,8 +165,25 @@ class Window(QWidget):
         self.report(-1, "Preparing download…" if choice else "Looking up available formats…")
         QThreadPool.globalInstance().start(self.worker)
 
+    def cancel(self):
+        if not self.worker:
+            return
+        self.worker.cancel()
+        for signal, slot in ((self.worker.signals.finished, self.complete),
+                             (self.worker.signals.error, self.failed),
+                             (self.worker.signals.progress, self.report)):
+            try:
+                signal.disconnect(slot) # so a late result from the old worker cannot change the screen
+            except (RuntimeError, TypeError):
+                pass
+        self.busy(False)
+        self.progress.hide()
+        self.message("Cancelled.")
+
     @Slot(int, str)
     def report(self, percent, text):
+        if not self.worker:
+            return # a stale update from a cancelled operation
         self.progress.show()
         self.progress.setRange(0, 0 if percent < 0 else 100)
         if percent >= 0:
@@ -196,7 +219,7 @@ class Window(QWidget):
 
     def closeEvent(self, event):
         if self.worker:
-            event.ignore()
-            self.message("Wait for the current operation to finish before closing.")
-        else:
-            super().closeEvent(event)
+            self.cancel()
+            # Give the worker a moment to stop and delete its scratch files before the app exits.
+            QThreadPool.globalInstance().waitForDone(5000)
+        super().closeEvent(event)

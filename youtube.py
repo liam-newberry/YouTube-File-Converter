@@ -1,6 +1,7 @@
 """Single-video lookup and conversion, independent of the Qt interface."""
 import re
 import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -85,21 +86,27 @@ def lookup(link: str):
 
 
 def download(link: str, choice: Choice, folder: Path, hook) -> None:
+    """Save the video into `folder`. Unfinished, separate audio and video, and half-merged files are
+    kept in a scratch folder that is deleted afterwards, so only the finished file ever appears in
+    `folder`. Raise yt_dlp.utils.DownloadCancelled from `hook` to stop; the scratch folder is still removed."""
     folder.mkdir(parents=True, exist_ok=True)
     opts = options()
     # yt-dlp can cache a failed PATH lookup before static-ffmpeg is initialized.
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg:
         opts["ffmpeg_location"] = str(Path(ffmpeg).absolute())
-    opts.update(format=choice.selector, paths={"home": str(folder)},
+    opts.update(format=choice.selector,
                 outtmpl="%(title).120B [%(id)s] %(height|audio)s.%(ext)s",
-                overwrites=False, progress_hooks=[hook], noprogress=True)
+                overwrites=False, progress_hooks=[hook], postprocessor_hooks=[hook], noprogress=True)
     if choice.audio_only:
         opts["outtmpl"] = "%(title).120B [%(id)s] audio.%(ext)s"
         opts["postprocessors"] = [dict(key="FFmpegExtractAudio", preferredcodec="mp3",
                                        preferredquality="192", nopostoverwrites=True)]
     else:
         opts["merge_output_format"] = "mp4"
-    with yt_dlp.YoutubeDL(opts) as client:
-        if client.download([link]):
-            raise RuntimeError("Download failed. Check the connection and retry.")
+    # The scratch folder is in the system temp location, not next to the output, and is removed on any exit.
+    with tempfile.TemporaryDirectory(prefix="youtube-ripper-") as scratch:
+        opts["paths"] = {"home": str(folder), "temp": scratch}
+        with yt_dlp.YoutubeDL(opts) as client:
+            if client.download([link]):
+                raise RuntimeError("Download failed. Check the connection and retry.")
