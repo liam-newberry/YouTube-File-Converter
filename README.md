@@ -1,5 +1,7 @@
 # YouTube Ripper
 
+[![Tests](https://github.com/liam-newberry/YouTube-File-Converter/actions/workflows/tests.yml/badge.svg)](https://github.com/liam-newberry/YouTube-File-Converter/actions/workflows/tests.yml)
+
 A Python desktop app for saving one recorded YouTube video at a time as an MP4 with audio or a 192 kbps MP3. This independent project is not affiliated with YouTube or Google.
 
 [Download the source ZIP](https://github.com/liam-newberry/YouTube-File-Converter/archive/refs/heads/main.zip) · [Releases](https://github.com/liam-newberry/YouTube-File-Converter/releases) · [Report a bug](https://github.com/liam-newberry/YouTube-File-Converter/issues)
